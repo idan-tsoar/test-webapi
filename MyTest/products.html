@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Products</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      padding: 40px 20px;
+      color: #333;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      font-size: 28px;
+      color: #1a1a2e;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 30px;
+    }
+
+    input {
+      padding: 10px 14px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 14px;
+      width: 200px;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    input:focus { border-color: #4f6ef7; }
+
+    button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+
+    .btn-all    { background: #4f6ef7; color: white; }
+    .btn-id     { background: #28a745; color: white; }
+    .btn-filter { background: #fd7e14; color: white; }
+
+    .btn-all:hover    { background: #3a57d4; }
+    .btn-id:hover     { background: #1e7e34; }
+    .btn-filter:hover { background: #e06510; }
+
+    #error {
+      text-align: center;
+      color: #dc3545;
+      margin-bottom: 16px;
+      font-size: 14px;
+      min-height: 20px;
+    }
+
+    table {
+      width: 100%;
+      max-width: 800px;
+      margin: 0 auto;
+      border-collapse: collapse;
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    }
+
+    thead {
+      background: #1a1a2e;
+      color: white;
+    }
+
+    th, td {
+      padding: 14px 18px;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    tbody tr:nth-child(even) { background: #f8f9fa; }
+    tbody tr:hover { background: #eef1ff; }
+
+    #empty {
+      text-align: center;
+      color: #888;
+      margin-top: 20px;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🛒 Products</h1>
+
+  <div class="controls">
+    <button class="btn-all" onclick="getAllProducts()">Show All Products</button>
+
+    <input type="number" id="searchId" placeholder="Product ID" min="1" />
+    <button class="btn-id" onclick="getById()">Search by ID</button>
+
+    <input type="text" id="filterCategory" placeholder="Category" />
+    <button class="btn-filter" onclick="filterByCategory()">Filter by Category</button>
+  </div>
+
+  <div id="error"></div>
+  <div id="empty"></div>
+
+  <table id="table" style="display:none;">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Title</th>
+        <th>Price</th>
+        <th>Category</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <script>
+    const API = "https://localhost:7060/api/products"; // ← update port if different
+
+    function showError(msg) {
+      document.getElementById("error").textContent = msg;
+    }
+
+    function clearError() {
+      document.getElementById("error").textContent = "";
+      document.getElementById("empty").textContent = "";
+    }
+
+    function renderTable(products) {
+      clearError();
+      const tbody = document.getElementById("tbody");
+      const table = document.getElementById("table");
+      const empty = document.getElementById("empty");
+
+      tbody.innerHTML = "";
+
+      if (!products || products.length === 0) {
+        table.style.display = "none";
+        empty.textContent = "No products found.";
+        return;
+      }
+
+      products.forEach(p => {
+        tbody.innerHTML += `
+          <tr>
+            <td>${p.id}</td>
+            <td>${p.title}</td>
+            <td>$${p.price.toFixed(2)}</td>
+            <td>${p.category}</td>
+          </tr>`;
+      });
+
+      table.style.display = "table";
+    }
+
+    async function getAllProducts() {
+      clearError();
+      try {
+        const res = await fetch(API);
+        if (!res.ok) throw new Error("Failed to fetch products");
+        const data = await res.json();
+        renderTable(data);
+      } catch (e) {
+        showError("Could not connect to API. Is the server running?");
+      }
+    }
+
+    async function getById() {
+      clearError();
+      const id = document.getElementById("searchId").value;
+      if (!id) { showError("Please enter a Product ID."); return; }
+
+      try {
+        const res = await fetch(`${API}/${id}`);
+        if (res.status === 404) {
+          renderTable([]);
+          return;
+        }
+        if (!res.ok) throw new Error();
+        const product = await res.json();
+        renderTable([product]);  // wrap in array so renderTable works for both cases
+      } catch (e) {
+        showError("Could not connect to API. Is the server running?");
+      }
+    }
+
+    async function filterByCategory() {
+      clearError();
+      const category = document.getElementById("filterCategory").value.trim().toLowerCase();
+      if (!category) { showError("Please enter a category."); return; }
+
+      try {
+        const res = await fetch(API);
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        const filtered = data.filter(p => p.category.toLowerCase().includes(category));
+        renderTable(filtered);
+      } catch (e) {
+        showError("Could not connect to API. Is the server running?");
+      }
+    }
+  </script>
+
+</body>
+</html>
